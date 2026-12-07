@@ -1,0 +1,103 @@
+import type { Course, ProgressState, Quiz, QuizAttempt, QuizQuestion } from './types';
+
+/* ------------------------------------------------------------------ */
+/* Pure logic (unit-tested)                                            */
+/* ------------------------------------------------------------------ */
+
+/** Percentage of a course's lessons completed, rounded to a whole number. */
+export function courseProgress(course: Course, completedLessonIds: string[]): number {
+  if (course.lessons.length === 0) return 0;
+  const done = course.lessons.filter((l) => completedLessonIds.includes(l.id)).length;
+  return Math.round((done / course.lessons.length) * 100);
+}
+
+export interface QuestionResult {
+  question: QuizQuestion;
+  selected: number[];
+  correct: boolean;
+}
+
+/**
+ * Scores a quiz attempt. A question counts as correct only when the selected
+ * set exactly matches the correct set — no partial credit for multi-select.
+ */
+export function scoreQuiz(quiz: Quiz, answers: Record<string, number[]>): { results: QuestionResult[]; correctCount: number; scorePct: number; passed: boolean } {
+  const results: QuestionResult[] = quiz.questions.map((q) => {
+    const selected = [...(answers[q.id] ?? [])].sort((a, b) => a - b);
+    const correct = [...q.correctIndices].sort((a, b) => a - b);
+    const isCorrect = selected.length === correct.length && selected.every((v, i) => v === correct[i]);
+    return { question: q, selected, correct: isCorrect };
+  });
+  const correctCount = results.filter((r) => r.correct).length;
+  const scorePct = quiz.questions.length === 0 ? 0 : Math.round((correctCount / quiz.questions.length) * 100);
+  return { results, correctCount, scorePct, passed: scorePct >= quiz.passMarkPct };
+}
+
+export interface CourseFilters {
+  query: string;
+  category: string;
+  level: string;
+  maxDurationHours: number | null;
+  minRating: number;
+}
+
+/** Catalogue search + filters. `query` matches title, tagline and skills. */
+export function filterCourses(all: Course[], filters: CourseFilters): Course[] {
+  const q = filters.query.trim().toLowerCase();
+  return all.filter((c) => {
+    const matchesQuery =
+      q.length === 0 ||
+      c.title.toLowerCase().includes(q) ||
+      c.tagline.toLowerCase().includes(q) ||
+      c.skills.some((s) => s.toLowerCase().includes(q));
+    const matchesCategory = filters.category === 'All' || c.category === filters.category;
+    const matchesLevel = filters.level === 'All' || c.level === filters.level;
+    const matchesDuration = filters.maxDurationHours === null || c.durationHours <= filters.maxDurationHours;
+    const matchesRating = c.rating >= filters.minRating;
+    return matchesQuery && matchesCategory && matchesLevel && matchesDuration && matchesRating;
+  });
+}
+
+/** Most recently viewed first, capped at `limit`, without duplicates. */
+export function pushRecent(recent: string[], courseId: string, limit = 5): string[] {
+  return [courseId, ...recent.filter((id) => id !== courseId)].slice(0, limit);
+}
+
+/* ------------------------------------------------------------------ */
+/* Persistence (localStorage, client-side only)                        */
+/* ------------------------------------------------------------------ */
+
+export const STORAGE_KEY = 'learnsphere.progress.v1';
+
+export const emptyProgress: ProgressState = { completed: {}, bookmarks: [], recentlyViewed: [], quizAttempts: [] };
+
+export function loadProgress(): ProgressState {
+  if (typeof window === 'undefined') return emptyProgress;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return emptyProgress;
+    const parsed = JSON.parse(raw) as Partial<ProgressState>;
+    return {
+      completed: parsed.completed ?? {},
+      bookmarks: parsed.bookmarks ?? [],
+      recentlyViewed: parsed.recentlyViewed ?? [],
+      quizAttempts: parsed.quizAttempts ?? [],
+    };
+  } catch {
+    return emptyProgress;
+  }
+}
+
+export function saveProgress(state: ProgressState): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Storage unavailable — the in-memory state still works for the session.
+  }
+}
+
+export function bestAttempt(attempts: QuizAttempt[], courseId: string): QuizAttempt | undefined {
+  return attempts
+    .filter((a) => a.courseId === courseId)
+    .sort((a, b) => b.scorePct - a.scorePct)[0];
+}
