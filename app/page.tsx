@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchCourses, withRetry } from '../lib/api';
 import { CATEGORIES, LEVELS } from '../lib/data';
 import { filterCourses } from '../lib/progress';
@@ -50,22 +50,31 @@ export default function Home() {
   const [minRating, setMinRating] = useState(0);
   const [bookmarkedOnly, setBookmarkedOnly] = useState(false);
 
-  const load = async () => {
+  // Guards overlapping loads: the simulated API takes 350–900 ms per attempt
+  // (plus retry back-off), so a second Retry click — or a remount — can leave
+  // an earlier request resolving last. Only the newest load may touch state,
+  // so a stale success can't clear a real error and a stale failure can't
+  // wipe out a catalogue that already loaded.
+  const loadSeq = useRef(0);
+  const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     setLoading(true);
     setError(null);
     try {
-      setCourses(await withRetry(fetchCourses));
+      const data = await withRetry(fetchCourses);
+      if (loadSeq.current !== seq) return; // superseded by a newer load
+      setCourses(data);
     } catch (err) {
+      if (loadSeq.current !== seq) return; // superseded by a newer load
       setError(err instanceof Error ? err.message : 'Could not load the catalogue.');
     } finally {
-      setLoading(false);
+      if (loadSeq.current === seq) setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [load]);
 
   const filtered = useMemo(() => {
     if (!courses) return [];
