@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { courses } from './data';
-import { courseProgress, filterCourses, pushRecent, scoreQuiz } from './progress';
+import { countAnswered, courseProgress, filterCourses, pushRecent, scoreQuiz } from './progress';
 
 describe('courseProgress', () => {
   const course = courses[0]; // React Fundamentals, 6 lessons
@@ -62,6 +62,17 @@ describe('scoreQuiz', () => {
     const result = scoreQuiz(quiz, {});
     expect(result.correctCount).toBe(0);
     expect(result.scorePct).toBe(0);
+  });
+});
+
+describe('countAnswered', () => {
+  it('counts only questions with a selection', () => {
+    expect(countAnswered({})).toBe(0);
+    expect(countAnswered({ 'rf-q1': [1], 'rf-q3': [0, 1, 3] })).toBe(2);
+  });
+
+  it('does not count a multi-select toggled back to empty', () => {
+    expect(countAnswered({ 'rf-q1': [1], 'rf-q3': [] })).toBe(1);
   });
 });
 

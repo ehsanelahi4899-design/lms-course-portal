@@ -33,6 +33,15 @@ export function scoreQuiz(quiz: Quiz, answers: Record<string, number[]>): { resu
   return { results, correctCount, scorePct, passed: scorePct >= quiz.passMarkPct };
 }
 
+/**
+ * How many questions currently have an answer. A multi-select question whose
+ * options were all toggled back off keeps an empty selection, so it must not
+ * count as answered.
+ */
+export function countAnswered(answers: Record<string, number[]>): number {
+  return Object.values(answers).filter((selected) => selected.length > 0).length;
+}
+
 export interface CourseFilters {
   query: string;
   category: string;

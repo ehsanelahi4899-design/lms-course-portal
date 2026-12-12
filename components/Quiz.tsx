@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { scoreQuiz } from '../lib/progress';
+import { countAnswered, scoreQuiz } from '../lib/progress';
 import type { Quiz } from '../lib/types';
 import { useProgress } from './ProgressProvider';
 
@@ -163,7 +163,7 @@ export function Quiz({ quiz, courseId }: { quiz: Quiz; courseId: string }) {
     );
   }
 
-  const answeredCount = Object.keys(answers).length;
+  const answeredCount = countAnswered(answers);
   const lowTime = secondsLeft <= 60;
 
   return (
