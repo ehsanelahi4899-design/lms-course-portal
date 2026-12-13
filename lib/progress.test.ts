@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { courses } from './data';
-import { countAnswered, courseProgress, filterCourses, pushRecent, scoreQuiz } from './progress';
+import { countAnswered, courseProgress, filterCourses, parseProgress, pushRecent, scoreQuiz } from './progress';
 
 describe('courseProgress', () => {
   const course = courses[0]; // React Fundamentals, 6 lessons
@@ -109,5 +109,43 @@ describe('pushRecent', () => {
   it('puts the newest course first without duplicates and caps the list', () => {
     expect(pushRecent(['a', 'b', 'c'], 'b')).toEqual(['b', 'a', 'c']);
     expect(pushRecent(['a', 'b', 'c', 'd', 'e'], 'f', 5)).toEqual(['f', 'a', 'b', 'c', 'd']);
+  });
+});
+
+describe('parseProgress', () => {
+  it('keeps a well-formed saved state unchanged', () => {
+    const saved = {
+      completed: { 'react-fundamentals': ['rf-1', 'rf-2'] },
+      bookmarks: ['react-fundamentals'],
+      recentlyViewed: ['react-fundamentals'],
+      quizAttempts: [
+        { courseId: 'react-fundamentals', scorePct: 80, correctCount: 4, totalCount: 5, passed: true, completedAt: '2026-12-13T20:00:00.000Z' },
+      ],
+    };
+    expect(parseProgress(saved)).toEqual(saved);
+  });
+
+  it('falls back to empty progress for non-object values', () => {
+    const empty = { completed: {}, bookmarks: [], recentlyViewed: [], quizAttempts: [] };
+    expect(parseProgress(null)).toEqual(empty);
+    expect(parseProgress('react-fundamentals')).toEqual(empty);
+    expect(parseProgress(['react-fundamentals'])).toEqual(empty);
+  });
+
+  it('drops malformed fields instead of passing them to the UI', () => {
+    const result = parseProgress({
+      completed: { 'react-fundamentals': ['rf-1', 42], 'other-course': 'rf-2' },
+      bookmarks: 'react-fundamentals',
+      recentlyViewed: ['react-fundamentals', null],
+      quizAttempts: [
+        { courseId: 'react-fundamentals', scorePct: '80', correctCount: 4, totalCount: 5, passed: true, completedAt: '2026-12-13T20:00:00.000Z' },
+        { courseId: 'react-fundamentals', scorePct: 60, correctCount: 3, totalCount: 5, passed: false, completedAt: '2026-12-13T21:00:00.000Z' },
+      ],
+    });
+    expect(result.completed).toEqual({ 'react-fundamentals': ['rf-1'] });
+    expect(result.bookmarks).toEqual([]);
+    expect(result.recentlyViewed).toEqual(['react-fundamentals']);
+    expect(result.quizAttempts).toHaveLength(1);
+    expect(result.quizAttempts[0].scorePct).toBe(60);
   });
 });

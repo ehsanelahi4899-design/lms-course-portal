@@ -80,18 +80,57 @@ export const STORAGE_KEY = 'learnsphere.progress.v1';
 
 export const emptyProgress: ProgressState = { completed: {}, bookmarks: [], recentlyViewed: [], quizAttempts: [] };
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function stringList(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+}
+
+function isQuizAttempt(value: unknown): value is QuizAttempt {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value.courseId === 'string' &&
+    typeof value.scorePct === 'number' &&
+    Number.isFinite(value.scorePct) &&
+    typeof value.correctCount === 'number' &&
+    Number.isFinite(value.correctCount) &&
+    typeof value.totalCount === 'number' &&
+    Number.isFinite(value.totalCount) &&
+    typeof value.passed === 'boolean' &&
+    typeof value.completedAt === 'string'
+  );
+}
+
+/**
+ * Validates progress read back from storage. Valid JSON with the wrong shape
+ * (an older saved version, a hand-edited value) would otherwise reach the UI
+ * as e.g. a string where an array is expected and break bookmark, recent and
+ * quiz lookups, so anything malformed falls back to an empty value instead.
+ */
+export function parseProgress(value: unknown): ProgressState {
+  if (!isRecord(value)) return { completed: {}, bookmarks: [], recentlyViewed: [], quizAttempts: [] };
+  const completed: Record<string, string[]> = {};
+  if (isRecord(value.completed)) {
+    for (const [courseId, lessonIds] of Object.entries(value.completed)) {
+      if (Array.isArray(lessonIds)) completed[courseId] = stringList(lessonIds);
+    }
+  }
+  return {
+    completed,
+    bookmarks: stringList(value.bookmarks),
+    recentlyViewed: stringList(value.recentlyViewed),
+    quizAttempts: Array.isArray(value.quizAttempts) ? value.quizAttempts.filter(isQuizAttempt) : [],
+  };
+}
+
 export function loadProgress(): ProgressState {
   if (typeof window === 'undefined') return emptyProgress;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return emptyProgress;
-    const parsed = JSON.parse(raw) as Partial<ProgressState>;
-    return {
-      completed: parsed.completed ?? {},
-      bookmarks: parsed.bookmarks ?? [],
-      recentlyViewed: parsed.recentlyViewed ?? [],
-      quizAttempts: parsed.quizAttempts ?? [],
-    };
+    return parseProgress(JSON.parse(raw));
   } catch {
     return emptyProgress;
   }
