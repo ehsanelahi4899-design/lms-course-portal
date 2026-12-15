@@ -88,6 +88,20 @@ describe('filterCourses', () => {
     expect(filterCourses(courses, { ...base, query: 'tensorflow' })).toHaveLength(1);
   });
 
+  it('matches each search word across different fields', () => {
+    // "react" is in the title, "hooks" only in the skills — the old
+    // whole-phrase search found nothing for this query.
+    const result = filterCourses(courses, { ...base, query: 'react hooks' });
+    expect(result.map((c) => c.id)).toEqual(['react-fundamentals']);
+    expect(filterCourses(courses, { ...base, query: 'machine tensorflow' })).toHaveLength(1);
+  });
+
+  it('requires every search word to match and searches instructor and category', () => {
+    expect(filterCourses(courses, { ...base, query: 'react tensorflow' })).toHaveLength(0);
+    expect(filterCourses(courses, { ...base, query: 'ehsan docker' })).toHaveLength(1);
+    expect(filterCourses(courses, { ...base, query: 'data science' }).every((c) => c.category === 'Data Science')).toBe(true);
+  });
+
   it('filters by category and level together', () => {
     const result = filterCourses(courses, { ...base, category: 'Web Development', level: 'Intermediate' });
     expect(result.length).toBeGreaterThan(0);

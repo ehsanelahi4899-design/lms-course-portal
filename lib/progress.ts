@@ -50,15 +50,17 @@ export interface CourseFilters {
   minRating: number;
 }
 
-/** Catalogue search + filters. `query` matches title, tagline and skills. */
+/**
+ * Catalogue search + filters. Every word in `query` must match somewhere in
+ * the title, tagline, skills, instructor or category, so a search like
+ * "react hooks" finds the React course (title + skill) instead of needing
+ * the exact phrase to appear in a single field.
+ */
 export function filterCourses(all: Course[], filters: CourseFilters): Course[] {
-  const q = filters.query.trim().toLowerCase();
+  const terms = filters.query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   return all.filter((c) => {
-    const matchesQuery =
-      q.length === 0 ||
-      c.title.toLowerCase().includes(q) ||
-      c.tagline.toLowerCase().includes(q) ||
-      c.skills.some((s) => s.toLowerCase().includes(q));
+    const haystacks = [c.title, c.tagline, c.instructor, c.category, ...c.skills].map((s) => s.toLowerCase());
+    const matchesQuery = terms.every((term) => haystacks.some((h) => h.includes(term)));
     const matchesCategory = filters.category === 'All' || c.category === filters.category;
     const matchesLevel = filters.level === 'All' || c.level === filters.level;
     const matchesDuration = filters.maxDurationHours === null || c.durationHours <= filters.maxDurationHours;
