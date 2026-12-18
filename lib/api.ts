@@ -49,6 +49,17 @@ export async function fetchCourse(id: string): Promise<Course> {
   return clone(course);
 }
 
+/**
+ * Only transient failures are worth retrying: network-style errors, timeouts
+ * (408), rate limits (429) and server errors (5xx). A 4xx such as the 404
+ * from fetchCourse will fail the same way on every attempt, so retrying it
+ * just makes the user wait through the latency and back-off for nothing.
+ */
+function isRetryable(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return true;
+  return error.status === 408 || error.status === 429 || error.status >= 500;
+}
+
 export async function withRetry<T>(fn: () => Promise<T>, attempts = 3, baseDelayMs = 400): Promise<T> {
   let lastError: unknown;
   for (let attempt = 0; attempt < attempts; attempt++) {
@@ -56,6 +67,7 @@ export async function withRetry<T>(fn: () => Promise<T>, attempts = 3, baseDelay
       return await fn();
     } catch (error) {
       lastError = error;
+      if (!isRetryable(error)) throw error;
       if (attempt < attempts - 1) await delay(baseDelayMs * 2 ** attempt);
     }
   }
