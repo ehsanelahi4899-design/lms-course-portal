@@ -87,7 +87,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function stringList(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+  if (!Array.isArray(value)) return [];
+  // Drop duplicates too: a repeated id in recentlyViewed would render the
+  // same course card twice with the same React key in the recent strip.
+  return [...new Set(value.filter((item): item is string => typeof item === 'string'))];
 }
 
 function isQuizAttempt(value: unknown): value is QuizAttempt {

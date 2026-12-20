@@ -162,4 +162,16 @@ describe('parseProgress', () => {
     expect(result.quizAttempts).toHaveLength(1);
     expect(result.quizAttempts[0].scorePct).toBe(60);
   });
+
+  it('removes duplicate ids from saved lists, keeping first-seen order', () => {
+    const result = parseProgress({
+      completed: { 'react-fundamentals': ['rf-1', 'rf-1', 'rf-2'] },
+      bookmarks: ['react-fundamentals', 'react-fundamentals'],
+      recentlyViewed: ['react-fundamentals', 'nextjs-app-router', 'react-fundamentals'],
+      quizAttempts: [],
+    });
+    expect(result.completed).toEqual({ 'react-fundamentals': ['rf-1', 'rf-2'] });
+    expect(result.bookmarks).toEqual(['react-fundamentals']);
+    expect(result.recentlyViewed).toEqual(['react-fundamentals', 'nextjs-app-router']);
+  });
 });
