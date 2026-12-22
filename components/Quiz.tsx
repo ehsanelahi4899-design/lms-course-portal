@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { countAnswered, scoreQuiz } from '../lib/progress';
+import { countAnswered, scoreQuiz, secondsRemaining } from '../lib/progress';
 import type { Quiz } from '../lib/types';
 import { useProgress } from './ProgressProvider';
 
@@ -25,6 +25,7 @@ export function Quiz({ quiz, courseId }: { quiz: Quiz; courseId: string }) {
   const [answers, setAnswers] = useState<Record<string, number[]>>({});
   const [secondsLeft, setSecondsLeft] = useState(quiz.timeLimitSec);
   const submittedRef = useRef(false);
+  const deadlineRef = useRef<number | null>(null);
 
   const question = quiz.questions[current];
   const selected = answers[question?.id] ?? [];
@@ -46,16 +47,21 @@ export function Quiz({ quiz, courseId }: { quiz: Quiz; courseId: string }) {
     setPhase('results');
   }, [quiz, answers, courseId, recordQuizAttempt]);
 
-  // Countdown timer — auto-submits at zero.
+  // Countdown timer — auto-submits at the deadline. Remaining time is read
+  // from the wall clock on each tick (not decremented per tick), so timer
+  // throttling in a background tab cannot stretch the time limit.
   useEffect(() => {
     if (phase !== 'running') return;
-    if (secondsLeft <= 0) {
-      submit();
-      return;
-    }
-    const timer = setTimeout(() => setSecondsLeft((s) => s - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [phase, secondsLeft, submit]);
+    const tick = () => {
+      if (deadlineRef.current === null) return;
+      const remaining = secondsRemaining(deadlineRef.current, Date.now());
+      setSecondsLeft(remaining);
+      if (remaining <= 0) submit();
+    };
+    tick();
+    const timer = setInterval(tick, 250);
+    return () => clearInterval(timer);
+  }, [phase, submit]);
 
   // Keyboard: number keys pick an option, arrows move between questions.
   useEffect(() => {
@@ -86,12 +92,17 @@ export function Quiz({ quiz, courseId }: { quiz: Quiz; courseId: string }) {
     });
   };
 
-  const retake = () => {
+  const startQuiz = () => {
     submittedRef.current = false;
-    setAnswers({});
-    setCurrent(0);
+    deadlineRef.current = Date.now() + quiz.timeLimitSec * 1000;
     setSecondsLeft(quiz.timeLimitSec);
     setPhase('running');
+  };
+
+  const retake = () => {
+    setAnswers({});
+    setCurrent(0);
+    startQuiz();
   };
 
   if (phase === 'intro') {
@@ -109,7 +120,7 @@ export function Quiz({ quiz, courseId }: { quiz: Quiz; courseId: string }) {
         </ul>
         <button
           type="button"
-          onClick={() => setPhase('running')}
+          onClick={startQuiz}
           className="mt-5 rounded-lg bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-violet-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
         >
           Start quiz

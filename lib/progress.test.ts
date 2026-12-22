@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { courses } from './data';
-import { countAnswered, courseProgress, filterCourses, parseProgress, pushRecent, scoreQuiz } from './progress';
+import { countAnswered, courseProgress, filterCourses, parseProgress, pushRecent, scoreQuiz, secondsRemaining } from './progress';
 
 describe('courseProgress', () => {
   const course = courses[0]; // React Fundamentals, 6 lessons
@@ -73,6 +73,23 @@ describe('countAnswered', () => {
 
   it('does not count a multi-select toggled back to empty', () => {
     expect(countAnswered({ 'rf-q1': [1], 'rf-q3': [] })).toBe(1);
+  });
+});
+
+describe('secondsRemaining', () => {
+  const deadline = 1_700_000_000_000;
+
+  it('counts real elapsed time, so a throttled background tab gains nothing', () => {
+    // A tick-decrementing countdown would still show ~300 here if its
+    // one-second timers were throttled while the tab was in the background.
+    expect(secondsRemaining(deadline, deadline - 300_000)).toBe(300);
+    expect(secondsRemaining(deadline, deadline - 61_000)).toBe(61);
+  });
+
+  it('shows a part-second remaining as one second and never goes negative', () => {
+    expect(secondsRemaining(deadline, deadline - 400)).toBe(1);
+    expect(secondsRemaining(deadline, deadline)).toBe(0);
+    expect(secondsRemaining(deadline, deadline + 5_000)).toBe(0);
   });
 });
 

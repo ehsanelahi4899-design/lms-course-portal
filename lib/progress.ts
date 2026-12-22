@@ -42,6 +42,17 @@ export function countAnswered(answers: Record<string, number[]>): number {
   return Object.values(answers).filter((selected) => selected.length > 0).length;
 }
 
+/**
+ * Whole seconds left until a quiz deadline. Derived from the wall clock
+ * rather than by decrementing on each timer tick, because browsers throttle
+ * timers in background tabs — a tick-counting countdown would quietly give
+ * extra time whenever the tab loses focus. A part-second remaining still
+ * counts as a second, so the display reaches 0 only at the deadline itself.
+ */
+export function secondsRemaining(deadlineMs: number, nowMs: number): number {
+  return Math.max(0, Math.ceil((deadlineMs - nowMs) / 1000));
+}
+
 export interface CourseFilters {
   query: string;
   category: string;
