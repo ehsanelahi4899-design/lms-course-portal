@@ -43,6 +43,17 @@ export function countAnswered(answers: Record<string, number[]>): number {
 }
 
 /**
+ * Indexes of questions with no selection yet, in quiz order. Used to warn
+ * before submitting — an unanswered question scores as wrong, so someone who
+ * skipped a question on the way through should get the chance to go back to
+ * it instead of finding out only in the results. A multi-select toggled back
+ * to empty counts as unanswered, matching countAnswered.
+ */
+export function unansweredIndices(quiz: Quiz, answers: Record<string, number[]>): number[] {
+  return quiz.questions.flatMap((q, i) => ((answers[q.id] ?? []).length === 0 ? [i] : []));
+}
+
+/**
  * Whole seconds left until a quiz deadline. Derived from the wall clock
  * rather than by decrementing on each timer tick, because browsers throttle
  * timers in background tabs — a tick-counting countdown would quietly give

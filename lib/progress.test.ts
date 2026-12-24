@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { courses } from './data';
-import { countAnswered, courseProgress, filterCourses, parseProgress, pushRecent, scoreQuiz, secondsRemaining } from './progress';
+import { countAnswered, courseProgress, filterCourses, parseProgress, pushRecent, scoreQuiz, secondsRemaining, unansweredIndices } from './progress';
 
 describe('courseProgress', () => {
   const course = courses[0]; // React Fundamentals, 6 lessons
@@ -73,6 +73,20 @@ describe('countAnswered', () => {
 
   it('does not count a multi-select toggled back to empty', () => {
     expect(countAnswered({ 'rf-q1': [1], 'rf-q3': [] })).toBe(1);
+  });
+});
+
+describe('unansweredIndices', () => {
+  const quiz = courses[0].quiz; // 5 questions, rf-q1 … rf-q5
+
+  it('lists every question when nothing is answered, and none when all are', () => {
+    expect(unansweredIndices(quiz, {})).toEqual([0, 1, 2, 3, 4]);
+    const all = Object.fromEntries(quiz.questions.map((q) => [q.id, [0]]));
+    expect(unansweredIndices(quiz, all)).toEqual([]);
+  });
+
+  it('keeps quiz order and treats a toggled-empty multi-select as unanswered', () => {
+    expect(unansweredIndices(quiz, { 'rf-q1': [1], 'rf-q3': [], 'rf-q5': [2] })).toEqual([1, 2, 3]);
   });
 });
 

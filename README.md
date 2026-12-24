@@ -37,7 +37,8 @@ as the student-facing side.
 - Three question types: single choice, multi-select (exact match, no partial
   credit) and true/false
 - Countdown timer with auto-submit, per-question review with explanations,
-  pass mark (70%) and retake
+  pass mark (70%) and retake; submitting with questions still unanswered
+  warns first and can jump to the first gap
 - Keyboard support: press 1–4 to pick an option, ← → to move between questions
 - Best attempt saved per course
 

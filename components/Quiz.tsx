@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { countAnswered, scoreQuiz, secondsRemaining } from '../lib/progress';
+import { countAnswered, scoreQuiz, secondsRemaining, unansweredIndices } from '../lib/progress';
 import type { Quiz } from '../lib/types';
 import { useProgress } from './ProgressProvider';
 
@@ -24,6 +24,10 @@ export function Quiz({ quiz, courseId }: { quiz: Quiz; courseId: string }) {
   const [current, setCurrent] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number[]>>({});
   const [secondsLeft, setSecondsLeft] = useState(quiz.timeLimitSec);
+  // True after a first Submit click with questions still unanswered: the
+  // warning shows and the button becomes "Submit anyway", so a skipped
+  // question is a deliberate choice rather than a surprise in the results.
+  const [confirmSubmit, setConfirmSubmit] = useState(false);
   const submittedRef = useRef(false);
   const deadlineRef = useRef<number | null>(null);
 
@@ -96,7 +100,18 @@ export function Quiz({ quiz, courseId }: { quiz: Quiz; courseId: string }) {
     submittedRef.current = false;
     deadlineRef.current = Date.now() + quiz.timeLimitSec * 1000;
     setSecondsLeft(quiz.timeLimitSec);
+    setConfirmSubmit(false);
     setPhase('running');
+  };
+
+  // Manual submit only — the timer still auto-submits straight away. With
+  // questions unanswered, the first click just arms the warning below.
+  const handleSubmitClick = () => {
+    if (unansweredIndices(quiz, answers).length > 0 && !confirmSubmit) {
+      setConfirmSubmit(true);
+      return;
+    }
+    submit();
   };
 
   const retake = () => {
@@ -175,6 +190,8 @@ export function Quiz({ quiz, courseId }: { quiz: Quiz; courseId: string }) {
   }
 
   const answeredCount = countAnswered(answers);
+  const unanswered = unansweredIndices(quiz, answers);
+  const showUnansweredWarning = confirmSubmit && unanswered.length > 0;
   const lowTime = secondsLeft <= 60;
 
   return (
@@ -217,6 +234,24 @@ export function Quiz({ quiz, courseId }: { quiz: Quiz; courseId: string }) {
         })}
       </div>
 
+      {showUnansweredWarning && (
+        <div className="mt-6 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3" role="alert">
+          <p className="text-sm font-semibold text-amber-900">
+            {unanswered.length} question{unanswered.length === 1 ? ' is' : 's are'} still unanswered ({unanswered.map((i) => `Q${i + 1}`).join(', ')}) and will be marked wrong.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setCurrent(unanswered[0]);
+              setConfirmSubmit(false);
+            }}
+            className="mt-2 rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-sm font-semibold text-amber-800 transition hover:bg-amber-100"
+          >
+            Go to first unanswered
+          </button>
+        </div>
+      )}
+
       <div className="mt-6 flex items-center justify-between">
         <button
           type="button"
@@ -237,10 +272,10 @@ export function Quiz({ quiz, courseId }: { quiz: Quiz; courseId: string }) {
         ) : (
           <button
             type="button"
-            onClick={submit}
+            onClick={handleSubmitClick}
             className="rounded-lg bg-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700"
           >
-            Submit quiz
+            {showUnansweredWarning ? 'Submit anyway' : 'Submit quiz'}
           </button>
         )}
       </div>
