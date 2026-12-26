@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { memo } from 'react';
 import type { Course } from '../lib/types';
 import { ProgressBar } from './ProgressBar';
 
@@ -17,7 +18,16 @@ export function Stars({ rating }: { rating: number }) {
   );
 }
 
-export function CourseCard({
+/**
+ * Memoised: the catalogue re-renders on every search keystroke and filter
+ * change, and without this every card re-rendered with it even though its
+ * course, progress and bookmark state were unchanged. All props are stable
+ * between those renders (course objects come from the loaded catalogue,
+ * toggleBookmark is a useCallback in ProgressProvider), so memo lets
+ * unchanged cards skip the work — typing and bookmark toggles now only
+ * re-render the cards that actually changed.
+ */
+export const CourseCard = memo(function CourseCard({
   course,
   progress,
   bookmarked,
@@ -82,4 +92,4 @@ export function CourseCard({
       </div>
     </article>
   );
-}
+});
